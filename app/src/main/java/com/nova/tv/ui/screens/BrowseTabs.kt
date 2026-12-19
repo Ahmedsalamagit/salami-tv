@@ -1,0 +1,156 @@
+package com.nova.tv.ui.screens
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nova.tv.NovaApp
+import com.nova.tv.data.Favorite
+import com.nova.tv.data.WatchProgress
+import com.nova.tv.ui.CatalogState
+import com.nova.tv.ui.CatalogViewModel
+import com.nova.tv.ui.TileActions
+import com.nova.tv.ui.browse.BrowseScreen
+import com.nova.tv.ui.clean
+import com.nova.tv.ui.components.LoadingOrError
+import com.nova.tv.ui.components.TileRow
+import com.nova.tv.ui.toTile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun HomeScreen(catalog: CatalogViewModel, actions: TileActions) {
+    val prefs = NovaApp.instance.prefs
+    val state by catalog.state.collectAsStateWithLifecycle()
+    val progress by prefs.progress.collectAsStateWithLifecycle(initialValue = emptyList())
+    val favs by prefs.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
+    val recent by prefs.recentChannels.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val rows by produceState<List<TileRow>?>(null, state, progress, favs, recent) {
+        value = withContext(Dispatchers.Default) { buildHomeRows(state, progress, favs, recent) }
+    }
+    TabContent(rows, state, catalog, actions)
+}
+
+@Composable
+fun MoviesScreen(catalog: CatalogViewModel, actions: TileActions) {
+    val state by catalog.state.collectAsStateWithLifecycle()
+    val favs by NovaApp.instance.prefs.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
+    val rows by produceState<List<TileRow>?>(null, state.movies, state.vodCats, favs) {
+        value = withContext(Dispatchers.Default) { buildMovieRows(state, favs) }
+    }
+    TabContent(rows, state, catalog, actions)
+}
+
+@Composable
+fun ShowsScreen(catalog: CatalogViewModel, actions: TileActions) {
+    val state by catalog.state.collectAsStateWithLifecycle()
+    val favs by NovaApp.instance.prefs.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
+    val rows by produceState<List<TileRow>?>(null, state.series, state.seriesCats, favs) {
+        value = withContext(Dispatchers.Default) { buildShowRows(state, favs) }
+    }
+    TabContent(rows, state, catalog, actions)
+}
+
+@Composable
+private fun TabContent(rows: List<TileRow>?, state: CatalogState, catalog: CatalogViewModel, actions: TileActions) {
+    if (rows.isNullOrEmpty()) {
+        LoadingOrError(
+            loading = rows == null || state.loading || !state.loaded,
+            error = state.error,
+            onRetry = { catalog.load(force = true) },
+        )
+    } else {
+        BrowseScreen(rows = rows, onClick = actions::open, onLongClick = actions::toggleFavorite)
+    }
+}
+
+// ------------------------------------------------------------------ row builders
+
+private fun buildHomeRows(
+    s: CatalogState,
+    progress: List<WatchProgress>,
+    favs: List<Favorite>,
+    recent: List<Int>,
+): List<TileRow> {
+    val rows = mutableListOf<TileRow>()
+    val liveById = s.live.associateBy { it.streamId }
+    val movieById = s.movies.associateBy { it.streamId }
+    val seriesById = s.series.associateBy { it.seriesId }
+
+    if (progress.isNotEmpty()) rows += TileRow("continue", "Continue Watching", progress.map { it.toTile() }, landscape = true)
+
+    val myList = favs.mapNotNull { f ->
+        when (f.type) {
+            "movie" -> movieById[f.id]?.toTile()
+            "series" -> seriesById[f.id]?.toTile()
+            else -> null
+        }
+    }
+    if (myList.isNotEmpty()) rows += TileRow("mylist", "My List", myList)
+
+    val favChannels = favs.filter { it.type == "live" }.mapNotNull { liveById[it.id]?.toTile() }
+    if (favChannels.isNotEmpty()) rows += TileRow("favlive", "Favorite Channels", favChannels, landscape = true)
+
+    val recentChannels = recent.mapNotNull { liveById[it]?.toTile() }
+    if (recentChannels.isNotEmpty()) rows += TileRow("recentlive", "Recently Watched Channels", recentChannels, landscape = true)
+
+    val newestMovies = s.movies.sortedByDescending { it.added }
+    if (newestMovies.isNotEmpty()) rows += TileRow("newmovies", "New Movies", newestMovies.take(40).map { it.toTile() })
+
+    val newestShows = s.series.sortedByDescending { it.lastModified }
+    if (newestShows.isNotEmpty()) rows += TileRow("newshows", "New Episodes", newestShows.take(40).map { it.toTile() })
+
+    val topMovies = newestMovies.take(1500).filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.take(40)
+    if (topMovies.isNotEmpty()) rows += TileRow("topmovies", "Top Rated Movies", topMovies.map { it.toTile() })
+
+    val topShows = newestShows.take(1500).filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.take(40)
+    if (topShows.isNotEmpty()) rows += TileRow("topshows", "Top Rated Shows", topShows.map { it.toTile() })
+
+    // A taste of live TV from the first few categories.
+    val liveByCat = s.live.groupBy { it.categoryId }
+    s.liveCats.take(3).forEach { c ->
+        liveByCat[c.id]?.take(30)?.let { list -> rows += TileRow("live_${c.id}", "Live · ${c.name}", list.map { it.toTile() }, landscape = true) }
+    }
+    return rows.clean()
+}
+
+private fun buildMovieRows(s: CatalogState, favs: List<Favorite>): List<TileRow> {
+    val rows = mutableListOf<TileRow>()
+    val byId = s.movies.associateBy { it.streamId }
+    val myList = favs.filter { it.type == "movie" }.mapNotNull { byId[it.id]?.toTile() }
+    if (myList.isNotEmpty()) rows += TileRow("mylist", "My List", myList)
+    if (s.movies.isNotEmpty()) {
+        rows += TileRow("recent", "Recently Added", s.movies.sortedByDescending { it.added }.take(60).map { it.toTile() })
+    }
+    val byCat = s.movies.groupBy { it.categoryId }
+    s.vodCats.forEach { c ->
+        byCat[c.id]?.let { list ->
+            rows += TileRow("c_${c.id}", c.name, list.sortedByDescending { it.added }.map { it.toTile() })
+        }
+    }
+    val known = s.vodCats.map { it.id }.toSet()
+    val other = s.movies.filter { it.categoryId == null || it.categoryId !in known }
+    if (other.isNotEmpty()) rows += TileRow("other", "More Movies", other.map { it.toTile() })
+    return rows.clean()
+}
+
+private fun buildShowRows(s: CatalogState, favs: List<Favorite>): List<TileRow> {
+    val rows = mutableListOf<TileRow>()
+    val byId = s.series.associateBy { it.seriesId }
+    val myList = favs.filter { it.type == "series" }.mapNotNull { byId[it.id]?.toTile() }
+    if (myList.isNotEmpty()) rows += TileRow("mylist", "My List", myList)
+    if (s.series.isNotEmpty()) {
+        rows += TileRow("recent", "Recently Updated", s.series.sortedByDescending { it.lastModified }.take(60).map { it.toTile() })
+    }
+    val byCat = s.series.groupBy { it.categoryId }
+    s.seriesCats.forEach { c ->
+        byCat[c.id]?.let { list ->
+            rows += TileRow("c_${c.id}", c.name, list.sortedByDescending { it.lastModified }.map { it.toTile() })
+        }
+    }
+    val known = s.seriesCats.map { it.id }.toSet()
+    val other = s.series.filter { it.categoryId == null || it.categoryId !in known }
+    if (other.isNotEmpty()) rows += TileRow("other", "More Shows", other.map { it.toTile() })
+    return rows.clean()
+}

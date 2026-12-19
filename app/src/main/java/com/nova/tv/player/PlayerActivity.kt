@@ -102,7 +102,7 @@ class PlayerActivity : ComponentActivity() {
         }
         val overlayView = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-            setContent { NovaTheme { PlayerOverlay(overlay.value, status.value) } }
+            setContent { NovaTheme { PlayerOverlay(this@PlayerActivity.overlay.value, this@PlayerActivity.status.value) } }
             isFocusable = false
             isFocusableInTouchMode = false
             layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)

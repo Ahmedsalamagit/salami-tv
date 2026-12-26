@@ -1,6 +1,8 @@
 package com.nova.tv.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,7 +33,9 @@ import com.nova.tv.ui.browse.TileRows
 import com.nova.tv.ui.browse.rememberFocusMemory
 import com.nova.tv.ui.clean
 import com.nova.tv.ui.components.TileRow
+import com.nova.tv.ui.components.TvButton
 import com.nova.tv.ui.components.TvTextField
+import kotlinx.coroutines.launch
 import com.nova.tv.ui.theme.Nova
 import com.nova.tv.ui.toTile
 import kotlinx.coroutines.delay
@@ -39,16 +44,19 @@ import kotlinx.coroutines.delay
 fun SearchScreen(catalog: CatalogViewModel, actions: TileActions) {
     val state by catalog.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
+    val prefs = NovaApp.instance.prefs
+    val franco by prefs.francoSearch.collectAsStateWithLifecycle(initialValue = false)
+    val scope = rememberCoroutineScope()
     val fieldFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(60); runCatching { fieldFocus.requestFocus() } }
 
-    val results by produceState(SearchResults(), query, state.loaded) {
+    val results by produceState(SearchResults(), query, state.loaded, franco) {
         if (query.trim().length < 2) {
             value = SearchResults()
             return@produceState
         }
         delay(250)
-        value = NovaApp.instance.repo.search(query)
+        value = NovaApp.instance.repo.search(query, franco)
     }
     val rows = remember(results) {
         listOf(
@@ -61,18 +69,32 @@ fun SearchScreen(catalog: CatalogViewModel, actions: TileActions) {
 
     Column(Modifier.fillMaxSize().padding(top = 30.dp)) {
         Text("Search", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = Nova.ContentStart, bottom = 12.dp))
-        TvTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = "Movies, shows, channels…",
-            imeAction = ImeAction.Search,
-            focusRequester = fieldFocus,
-            modifier = Modifier.padding(start = Nova.ContentStart).width(520.dp),
-        )
+        Row(
+            Modifier.padding(start = Nova.ContentStart),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TvTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = if (franco) "Type Arabic names in Franco, e.g. ana esmy ahmed" else "Movies, shows, channels…",
+                imeAction = ImeAction.Search,
+                focusRequester = fieldFocus,
+                modifier = Modifier.width(520.dp),
+            )
+            TvButton(
+                if (franco) "Franco: On" else "Franco: Off",
+                onClick = { scope.launch { prefs.setFrancoSearch(!franco) } },
+                primary = franco,
+            )
+        }
         Box(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp)) {
             when {
                 query.trim().length < 2 -> Text(
-                    "Press OK to type. Tip: the Google TV app on your phone works as a keyboard.",
+                    if (franco) "Franco search is on: write Arabic titles in English letters and numbers (3, 7, 2…). " +
+                        "Spelling doesn't have to be exact — \"el ekhtiyar\", \"el ekhteyar\" and \"al ikhtiar\" all find الاختيار."
+                    else "Press OK to type. Turn on Franco to search Arabic titles with English letters. " +
+                        "Tip: the Google TV app on your phone works as a keyboard.",
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.align(Alignment.TopStart).padding(start = Nova.ContentStart, top = 8.dp),
                 )

@@ -415,17 +415,17 @@ fun MetaLine(
     }
 }
 
-/** The last card in every row: opens the whole list as a full-screen grid. */
+/** The first card in every row: opens the whole list as a full-screen grid. */
 @Composable
 fun ViewAllCard(
     landscape: Boolean,
     onClick: () -> Unit,
     onFocused: () -> Unit,
     focusRequester: FocusRequester? = null,
-    posterWidth: Dp = 124.dp,
-    landscapeWidth: Dp = 210.dp,
+    width: Dp = 86.dp,
 ) {
-    val size = if (landscape) Modifier.size(landscapeWidth, landscapeWidth * 9f / 16f) else Modifier.size(posterWidth, posterWidth * 1.5f)
+    // Slim card at the start of the row, as tall as the cards beside it.
+    val size = if (landscape) Modifier.size(width, 210.dp * 9f / 16f) else Modifier.size(width, 124.dp * 1.5f)
     FocusCard(onClick = onClick, onFocused = onFocused, focusRequester = focusRequester, modifier = size) { focused ->
         Box(
             Modifier.fillMaxSize().background(if (focused) Nova.SurfaceHi else Nova.Surface),
@@ -439,7 +439,7 @@ fun ViewAllCard(
                     Text("→", color = if (focused) Color.Black else Nova.TextHi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(10.dp))
-                Text("View all", color = Nova.TextHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text("View\nall", color = Nova.TextHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             }
         }
     }

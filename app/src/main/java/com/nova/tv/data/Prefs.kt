@@ -2,6 +2,7 @@ package com.nova.tv.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -29,6 +30,7 @@ class Prefs(context: Context) {
         val USER_AGENT = stringPreferencesKey("user_agent")
         val OMDB_KEY = stringPreferencesKey("omdb_key")
         val ACCOUNTS = stringPreferencesKey("accounts")
+        val FRANCO = booleanPreferencesKey("franco_search")
     }
 
     // Favorites, history and Continue Watching are kept per account (different servers
@@ -90,6 +92,12 @@ class Prefs(context: Context) {
     val recentChannels: Flow<List<Int>> = ds.data.map { decodeRecent(it) }.distinctUntilChanged()
     val liveFormat: Flow<String> = ds.data.map { it[K.LIVE_FORMAT] ?: "ts" }.distinctUntilChanged()
     val userAgent: Flow<String> = ds.data.map { it[K.USER_AGENT] ?: DEFAULT_USER_AGENT }.distinctUntilChanged()
+
+    val francoSearch: Flow<Boolean> = ds.data.map { it[K.FRANCO] ?: false }.distinctUntilChanged()
+
+    suspend fun setFrancoSearch(on: Boolean) {
+        ds.edit { it[K.FRANCO] = on }
+    }
 
     val omdbKey: Flow<String> = ds.data.map { it[K.OMDB_KEY].orEmpty() }.distinctUntilChanged()
 

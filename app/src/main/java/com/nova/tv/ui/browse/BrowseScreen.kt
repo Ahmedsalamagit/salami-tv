@@ -198,30 +198,6 @@ private fun TileRowView(
                 contentPadding = PaddingValues(horizontal = Nova.ContentStart, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                itemsIndexed(row.tiles, key = { _, t -> t.key }) { i, tile ->
-                    val memKey = row.key + "/" + tile.key
-                    val fr = remember { FocusRequester() }
-                    LaunchedEffect(Unit) {
-                        val target = memory.key
-                        val isTarget = if (target.isEmpty()) isFirstRow && i == 0 else target == memKey
-                        if (memory.pending && isTarget) {
-                            memory.pending = false
-                            delay(40)
-                            runCatching { fr.requestFocus() }
-                        }
-                    }
-                    val focus = {
-                        memory.set(memKey)
-                        onFocused(tile)
-                        scope.jumpTo(rowState, i)
-                        onRowFocused()
-                    }
-                    if (row.landscape) {
-                        LandscapeCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
-                    } else {
-                        PosterCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
-                    }
-                }
                 item(key = "__view_all__") {
                     val memKey = row.key + "/__view_all__"
                     val fr = remember { FocusRequester() }
@@ -237,11 +213,36 @@ private fun TileRowView(
                         onClick = { onViewAll(row) },
                         onFocused = {
                             memory.set(memKey)
-                            scope.jumpTo(rowState, row.tiles.size)
+                            scope.jumpTo(rowState, 0)
                             onRowFocused()
                         },
                         focusRequester = fr,
                     )
+                }
+                itemsIndexed(row.tiles, key = { _, t -> t.key }) { i, tile ->
+                    val memKey = row.key + "/" + tile.key
+                    val fr = remember { FocusRequester() }
+                    LaunchedEffect(Unit) {
+                        val target = memory.key
+                        val isTarget = if (target.isEmpty()) isFirstRow && i == 0 else target == memKey
+                        if (memory.pending && isTarget) {
+                            memory.pending = false
+                            delay(40)
+                            runCatching { fr.requestFocus() }
+                        }
+                    }
+                    val focus = {
+                        memory.set(memKey)
+                        onFocused(tile)
+                        // index 0 is View all; keep it visible while on the first card
+                        scope.jumpTo(rowState, if (i == 0) 0 else i + 1)
+                        onRowFocused()
+                    }
+                    if (row.landscape) {
+                        LandscapeCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
+                    } else {
+                        PosterCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
+                    }
                 }
             }
         }

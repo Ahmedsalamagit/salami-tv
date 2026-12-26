@@ -252,14 +252,50 @@ class XtreamRepository(private val context: Context, private val http: OkHttpCli
 
     // ------------------------------------------------------------------ search
 
-    suspend fun search(query: String): SearchResults = withContext(Dispatchers.Default) {
+    /**
+     * Searches names. With [franco] on, Latin text also matches Arabic titles by sound
+     * ("ana esmy ahmed" finds "انا اسمي احمد").
+     */
+    suspend fun search(query: String, franco: Boolean = false): SearchResults = withContext(Dispatchers.Default) {
         val q = query.trim()
         if (q.length < 2) return@withContext SearchResults()
+        val qSkel = if (franco && !Franco.hasArabic(q)) Franco.skeleton(q).takeIf { it.length >= 2 } else null
+
+        fun <T> find(list: List<T>, cacheKey: String, limit: Int, name: (T) -> String): List<T> {
+            val skeletons = if (qSkel != null) skeletonsFor(cacheKey, list, name) else null
+            val out = ArrayList<T>()
+            for (idx in list.indices) {
+                val item = list[idx]
+                val n = name(item)
+                val hit = n.contains(q, ignoreCase = true) ||
+                    (skeletons != null && skeletons[idx].isNotEmpty() && skeletons[idx].contains(qSkel!!))
+                if (hit) {
+                    out += item
+                    if (out.size >= limit) break
+                }
+            }
+            return out
+        }
+
         SearchResults(
-            live = cachedLive().asSequence().filter { it.name.contains(q, ignoreCase = true) }.take(60).toList(),
-            movies = cachedMovies().asSequence().filter { it.name.contains(q, ignoreCase = true) }.take(80).toList(),
-            series = cachedSeries().asSequence().filter { it.name.contains(q, ignoreCase = true) }.take(80).toList(),
+            live = find(cachedLive(), "live", 60) { it.name },
+            movies = find(cachedMovies(), "vod", 80) { it.name },
+            series = find(cachedSeries(), "series", 80) { it.name },
         )
+    }
+
+    // Franco skeletons are worked out once per list and reused for every keystroke.
+    // Only Arabic names get one (Latin names already match by plain text).
+    private val skeletonCache = ConcurrentHashMap<String, Pair<List<*>, Array<String>>>()
+
+    private fun <T> skeletonsFor(key: String, list: List<T>, name: (T) -> String): Array<String> {
+        skeletonCache[key]?.let { (src, sk) -> if (src === list) return sk }
+        val sk = Array(list.size) { i ->
+            val n = name(list[i])
+            if (Franco.hasArabic(n)) Franco.skeleton(n) else ""
+        }
+        skeletonCache[key] = list to sk
+        return sk
     }
 
     // ------------------------------------------------------------------ stream URLs

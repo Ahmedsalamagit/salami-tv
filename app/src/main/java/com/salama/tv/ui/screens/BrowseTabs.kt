@@ -54,7 +54,9 @@ fun ShowsScreen(catalog: CatalogViewModel, actions: TileActions) {
 
 @Composable
 private fun TabContent(rows: List<TileRow>?, state: CatalogState, catalog: CatalogViewModel, actions: TileActions) {
-    if (rows.isNullOrEmpty()) {
+    // On the very first load, wait until live, movies and shows are all in. Otherwise focus
+    // lands on whichever row arrives first and rows that load later appear above it.
+    if (rows.isNullOrEmpty() || (state.loading && !state.loaded)) {
         LoadingOrError(
             loading = rows == null || state.loading || !state.loaded,
             error = state.error,

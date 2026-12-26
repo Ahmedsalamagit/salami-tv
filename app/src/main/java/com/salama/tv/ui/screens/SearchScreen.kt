@@ -43,7 +43,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun SearchScreen(catalog: CatalogViewModel, actions: TileActions) {
     val state by catalog.state.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(com.salama.tv.ui.DebugStart.query ?: "") }
     val prefs = SalamaApp.instance.prefs
     val franco by prefs.francoSearch.collectAsStateWithLifecycle(initialValue = false)
     val scope = rememberCoroutineScope()

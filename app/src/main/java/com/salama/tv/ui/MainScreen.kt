@@ -82,6 +82,12 @@ class MainNav(
     val logout: () -> Unit,
 )
 
+/** Debug builds only: lets the screenshot job open a given screen directly. */
+object DebugStart {
+    var tab: String? = null
+    var query: String? = null
+}
+
 /** Hands the row to the full-list screen (rows can be huge, so they aren't put in the route). */
 object FullList {
     var row: com.salama.tv.ui.components.TileRow? = null
@@ -137,7 +143,9 @@ class TileActions(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun MainScreen(catalog: CatalogViewModel, nav: MainNav) {
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable {
+        mutableStateOf(DebugStart.tab?.let { t -> Tab.entries.firstOrNull { it.name.equals(t, true) } } ?: Tab.HOME)
+    }
     val holder = rememberSaveableStateHolder()
     var railFocused by remember { mutableStateOf(false) }
     val requesters = remember { Tab.entries.associateWith { FocusRequester() } }
@@ -147,11 +155,16 @@ fun MainScreen(catalog: CatalogViewModel, nav: MainNav) {
     val actions = remember(nav) { TileActions(context, scope, nav) }
 
     // Back: content → menu → Home → exit
+    var lastBack by remember { mutableStateOf(0L) }
     BackHandler {
         when {
             !railFocused -> runCatching { requesters.getValue(tab).requestFocus() }
             tab != Tab.HOME -> tab = Tab.HOME
-            else -> (context as? Activity)?.finish()
+            System.currentTimeMillis() - lastBack < 2_000 -> (context as? Activity)?.finish()
+            else -> {
+                lastBack = System.currentTimeMillis()
+                Toast.makeText(context, "Press Back again to exit", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

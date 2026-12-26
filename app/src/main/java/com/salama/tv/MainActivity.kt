@@ -70,6 +70,11 @@ private fun SalamaRoot() {
             )
             app.prefs.setAccount(a)
         }
+        if (debuggable && extras != null) {
+            com.salama.tv.ui.DebugStart.tab = extras.getString("tab")
+            com.salama.tv.ui.DebugStart.query = extras.getString("query")
+            if (extras.containsKey("franco")) app.prefs.setFrancoSearch(extras.getBoolean("franco"))
+        }
         val acc = app.prefs.account.first()
         start = if (acc != null) {
             app.repo.setAccount(acc)
@@ -97,6 +102,16 @@ private fun SalamaRoot() {
                 nav.navigate("login") { popUpTo("main") { inclusive = true } }
             },
         )
+    }
+
+    LaunchedEffect(nav) {
+        val debuggable = (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val extras = activity?.intent?.extras
+        if (debuggable && startRoute == "main" && extras != null) {
+            val movie = extras.getInt("movie", 0)
+            val series = extras.getInt("series", 0)
+            if (movie > 0) nav.navigate("movie/$movie") else if (series > 0) nav.navigate("series/$series")
+        }
     }
 
     NavHost(

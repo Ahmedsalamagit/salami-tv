@@ -27,6 +27,12 @@ A clean, Netflix/HBO-style IPTV app for Google TV / Android TV that plugs straig
 | Movie player | Left / Right | −10s / +10s |
 | Any player | OK on an error | Retry now |
 
+## Install the latest build (fastest)
+
+On the TV, open the **Downloader** app and enter code **9642729**
+(or the link `https://github.com/Ahmedsalamagit/salami-tv/releases/latest/download/app-release.apk`).
+It always points to the newest build.
+
 ## Build it — option 1: GitHub builds it for you (no Android Studio)
 
 1. Push this folder to a **private** GitHub repo (the signing key is in `app/nova.keystore`).

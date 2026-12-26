@@ -117,6 +117,6 @@ class Prefs(context: Context) {
         p[K.RECENT]?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
 
     companion object {
-        const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 12; Google TV) NovaTV/1.0"
+        const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 12; Google TV) SalamiTV/1.0"
     }
 }

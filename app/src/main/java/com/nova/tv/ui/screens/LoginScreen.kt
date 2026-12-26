@@ -1,5 +1,6 @@
 package com.nova.tv.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,14 +14,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,6 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -36,95 +42,198 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nova.tv.NovaApp
 import com.nova.tv.data.Account
+import com.nova.tv.data.PhoneLoginServer
 import com.nova.tv.data.XtreamRepository
 import com.nova.tv.ui.components.TvButton
 import com.nova.tv.ui.components.TvTextField
 import com.nova.tv.ui.theme.Nova
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * First-run sign-in. Left: scan a QR code with your phone and type the details there.
+ * Right: type them on the TV instead.
+ */
 @Composable
 fun LoginScreen(onSignedIn: () -> Unit) {
     val app = NovaApp.instance
     val scope = rememberCoroutineScope()
+    val signedIn by rememberUpdatedState(onSignedIn)
+
     var server by rememberSaveable { mutableStateOf("") }
     var user by rememberSaveable { mutableStateOf("") }
     var pass by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var phoneStatus by remember { mutableStateOf<String?>(null) }
 
+    /** Checks the details with the provider and saves them. Returns an error message or null. */
+    suspend fun attempt(rawServer: String, rawUser: String, rawPass: String): String? {
+        var s = rawServer.trim()
+        var u = rawUser.trim()
+        var p = rawPass.trim()
+        XtreamRepository.parseM3uLink(s)?.let {
+            s = it.server
+            if (u.isEmpty()) u = it.username
+            if (p.isEmpty()) p = it.password
+        }
+        if (s.isEmpty() || u.isEmpty() || p.isEmpty()) return "Fill in all three fields"
+        val acc = Account(XtreamRepository.normalizeServer(s), u, p)
+        return try {
+            app.repo.login(acc)
+            app.repo.setAccount(acc)
+            app.prefs.setAccount(acc)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.message ?: "Couldn't connect to that server"
+        }
+    }
+
+    // ---- phone (QR) sign-in
+    val phoneServer = remember {
+        PhoneLoginServer(
+            onSubmit = { s, u, p ->
+                withContext(Dispatchers.Main) { phoneStatus = "Checking the details from your phone…" }
+                val err = attempt(s, u, p)
+                withContext(Dispatchers.Main) { phoneStatus = err?.let { "Phone sign-in failed: $it" } }
+                err
+            },
+            onSuccess = { scope.launch(Dispatchers.Main) { signedIn() } },
+        )
+    }
+    var qr by remember { mutableStateOf<ImageBitmap?>(null) }
+    var qrUrl by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val result = withContext(Dispatchers.IO) {
+            val ip = PhoneLoginServer.lanIp()
+            if (ip != null && phoneServer.start()) {
+                val url = phoneServer.url(ip)
+                url to runCatching { PhoneLoginServer.qrCode(url) }.getOrNull()
+            } else {
+                null
+            }
+        }
+        if (result != null) {
+            qrUrl = result.first
+            qr = result.second
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { phoneServer.stop() }
+    }
+
+    // ---- typed sign-in
     val serverFocus = remember { FocusRequester() }
     val userFocus = remember { FocusRequester() }
     val passFocus = remember { FocusRequester() }
     val buttonFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(80); runCatching { serverFocus.requestFocus() } }
 
-    fun submit() {
+    fun submitTyped() {
         if (busy) return
-        // If they pasted a full M3U link, pull everything out of it.
-        XtreamRepository.parseM3uLink(server)?.let {
-            server = it.server
-            user = it.username
-            pass = it.password
-        }
-        if (server.isBlank() || user.isBlank() || pass.isBlank()) {
-            error = "Fill in all three fields"
-            return
-        }
-        val acc = Account(XtreamRepository.normalizeServer(server), user.trim(), pass.trim())
         busy = true
         error = null
         scope.launch {
-            try {
-                app.repo.login(acc)
-                app.repo.setAccount(acc)
-                app.prefs.setAccount(acc)
-                onSignedIn()
-            } catch (e: Exception) {
-                error = e.message ?: "Couldn't connect"
-            } finally {
-                busy = false
-            }
+            val err = attempt(server, user, pass)
+            busy = false
+            if (err == null) signedIn() else error = err
         }
     }
 
     Row(Modifier.fillMaxSize()) {
-        // Brand panel
-        Box(
+        // ---- left: brand + QR
+        Column(
             Modifier
-                .weight(0.9f)
+                .weight(1f)
                 .fillMaxHeight()
-                .background(Brush.linearGradient(listOf(Color(0xFF1E1036), Nova.Bg, Color(0xFF2A0F2E)))),
-            contentAlignment = Alignment.CenterStart,
+                .background(Brush.linearGradient(listOf(Color(0xFF1E1036), Nova.Bg, Color(0xFF2A0F2E))))
+                .padding(horizontal = 48.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Column(Modifier.padding(start = 64.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Nova.AccentBrush),
+                    Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Nova.AccentBrush),
                     contentAlignment = Alignment.Center,
-                ) { Text("N", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black) }
-                Spacer(Modifier.height(20.dp))
-                Text("NOVA", color = Nova.TextHi, fontSize = 44.sp, fontWeight = FontWeight.Black)
-                Spacer(Modifier.height(6.dp))
-                Text("Live TV, movies and shows from your own provider.\nNo extra subscriptions.", style = MaterialTheme.typography.bodyMedium)
+                ) { Text("S", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black) }
+                Spacer(Modifier.width(14.dp))
+                Text("SALAMI TV", color = Nova.TextHi, fontSize = 30.sp, fontWeight = FontWeight.Black)
+            }
+            Spacer(Modifier.height(26.dp))
+            val code = qr
+            if (code != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(196.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(10.dp)
+                    ) {
+                        Image(
+                            bitmap = code,
+                            contentDescription = "Sign-in QR code",
+                            filterQuality = FilterQuality.None,
+                            modifier = Modifier.size(176.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(22.dp))
+                    Column(Modifier.width(220.dp)) {
+                        Text("Sign in with your phone", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "1. Open your iPhone camera and point it at the code\n2. Tap the link and enter your details\n3. Tap Sign in on TV",
+                            style = MaterialTheme.typography.bodySmall,
+                            lineHeight = 19.sp,
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text("Phone and TV must be on the same Wi-Fi.", style = MaterialTheme.typography.bodySmall, color = Nova.TextLow)
+                    }
+                }
+                qrUrl?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text("Or open $it", style = MaterialTheme.typography.bodySmall, color = Nova.TextLow)
+                }
+                phoneStatus?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (it.startsWith("Checking")) {
+                            CircularProgressIndicator(color = Nova.AccentHi, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(10.dp))
+                        }
+                        Text(it, color = if (it.startsWith("Checking")) Nova.TextHi else Nova.Live, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
+                Text(
+                    "Live TV, movies and shows from your own provider.\nNo extra subscriptions.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Phone sign-in needs the TV to be on Wi-Fi or Ethernet. You can type your details on the right.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Nova.TextLow,
+                )
             }
         }
 
-        // Form
+        // ---- right: type on the TV
         Column(
-            Modifier.weight(1f).fillMaxHeight().padding(horizontal = 56.dp),
+            Modifier.weight(0.85f).fillMaxHeight().padding(horizontal = 44.dp),
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("Sign in with Xtream Codes", style = MaterialTheme.typography.headlineSmall)
+            Text("Or type them here", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "Use the details from your IPTV provider. You can also paste your full M3U link into the server box.",
+                "Your Xtream Codes details from your IPTV provider. A full M3U link also works in the server box.",
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.width(440.dp),
+                modifier = Modifier.width(380.dp),
             )
-            Spacer(Modifier.height(22.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(440.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(380.dp)) {
                 TvTextField(
-                    server, { server = it }, "Server  (e.g. http://line.example.com:8080)",
+                    server, { server = it }, "Server  (http://line.example.com:8080)",
                     keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next,
                     onImeAction = { runCatching { userFocus.requestFocus() } }, focusRequester = serverFocus,
                 )
@@ -139,7 +248,7 @@ fun LoginScreen(onSignedIn: () -> Unit) {
                     onImeAction = { runCatching { buttonFocus.requestFocus() } }, focusRequester = passFocus,
                 )
                 Spacer(Modifier.height(4.dp))
-                TvButton(if (busy) "Signing in…" else "Sign in", onClick = { submit() }, primary = true, focusRequester = buttonFocus)
+                TvButton(if (busy) "Signing in…" else "Sign in", onClick = { submitTyped() }, primary = true, focusRequester = buttonFocus)
                 error?.let { Text(it, color = Nova.Live, style = MaterialTheme.typography.bodyMedium) }
             }
         }

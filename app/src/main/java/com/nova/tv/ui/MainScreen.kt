@@ -208,11 +208,11 @@ private fun SideRail(
                         .background(Nova.AccentBrush),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("N", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                    Text("S", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
                 }
                 if (expanded) {
                     Text(
-                        "NOVA",
+                        "SALAMI TV",
                         color = Nova.TextHi,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp,

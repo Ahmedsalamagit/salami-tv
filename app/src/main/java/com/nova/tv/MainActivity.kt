@@ -113,6 +113,6 @@ private fun NovaRoot() {
 @Composable
 private fun Splash() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("NOVA", color = Nova.TextHi, fontSize = 44.sp, fontWeight = FontWeight.Black)
+        Text("SALAMI TV", color = Nova.TextHi, fontSize = 44.sp, fontWeight = FontWeight.Black)
     }
 }

@@ -1,4 +1,4 @@
-# Nova TV
+# Salami TV
 
 A clean, Netflix/HBO-style IPTV app for Google TV / Android TV that plugs straight into your **Xtream Codes** account. No extra subscription, no ads, no "premium" upsell.
 
@@ -37,7 +37,7 @@ It always points to the newest build.
 
 1. Push this folder to a **private** GitHub repo (the signing key is in `app/nova.keystore`).
 2. Open the repo's **Actions** tab. The *Build APK* workflow runs on every push (or press *Run workflow*).
-3. When it goes green, download the **NovaTV-apk** artifact (a zip with the `.apk` inside).
+3. When it goes green, download the **SalamiTV-apk** artifact (a zip with the `.apk` inside).
 
 ## Build it — option 2: Android Studio
 
@@ -61,7 +61,9 @@ Updates install over the top because every build is signed with the same key.
 
 ## Sign in
 
-Enter your server (e.g. `http://line.example.com:8080`), username and password. You can also paste your full M3U link (`.../get.php?username=...&password=...`) into the server box and it fills in the rest. Tip: the Google TV app on your phone works as a keyboard.
+**From your phone:** the sign-in screen shows a QR code. Scan it with your iPhone camera, enter your details on the page that opens, and tap *Sign in on TV*. Phone and TV need to be on the same Wi-Fi; the details go straight to the TV and nowhere else.
+
+**On the TV:** enter your server (e.g. `http://line.example.com:8080`), username and password. You can also paste your full M3U link (`.../get.php?username=...&password=...`) into the server box and it fills in the rest. Tip: the Google TV app on your phone works as a keyboard.
 
 ## Tuning
 

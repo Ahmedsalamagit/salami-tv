@@ -54,8 +54,16 @@ object Franco {
         var i = 0
         while (i < lower.length) {
             val c = lower[i]
-            if (isTashkeel(c)) { i++; continue }
-            arabic[c]?.let { out.append(it); i++; continue }
+            if (isTashkeel(c)) {
+                i++
+                continue
+            }
+            val ar = arabic[c]
+            if (ar != null) {
+                out.append(ar)
+                i++
+                continue
+            }
             val pair = if (i + 1 < lower.length) lower.substring(i, i + 2) else ""
             val di = digraphs.firstOrNull { it.first == pair }
             if (di != null) {
@@ -63,7 +71,8 @@ object Franco {
                 i += 2
                 continue
             }
-            latin[c]?.let { out.append(it) }
+            val la = latin[c]
+            if (la != null) out.append(la)
             i++ // anything else (spaces, punctuation, other digits) is skipped
         }
         // collapse doubled letters (shadda, "ahmmed")

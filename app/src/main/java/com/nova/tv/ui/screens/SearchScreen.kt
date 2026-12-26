@@ -87,6 +87,7 @@ fun SearchScreen(catalog: CatalogViewModel, actions: TileActions) {
                     onFocused = {},
                     onClick = actions::open,
                     onLongClick = actions::toggleFavorite,
+                    onViewAll = actions::viewAll,
                     modifier = Modifier.fillMaxSize(),
                 )
             }

@@ -1,4 +1,4 @@
-# Salami TV
+# Salama TV
 
 A clean, Netflix/HBO-style IPTV app for Google TV / Android TV that plugs straight into your **Xtream Codes** account. No extra subscription, no ads, no "premium" upsell.
 
@@ -37,7 +37,7 @@ It always points to the newest build.
 
 1. Push this folder to a **private** GitHub repo (the signing key is in `app/nova.keystore`).
 2. Open the repo's **Actions** tab. The *Build APK* workflow runs on every push (or press *Run workflow*).
-3. When it goes green, download the **SalamiTV-apk** artifact (a zip with the `.apk` inside).
+3. When it goes green, download the **SalamaTV-apk** artifact (a zip with the `.apk` inside).
 
 ## Build it — option 2: Android Studio
 

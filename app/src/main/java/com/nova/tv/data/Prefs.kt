@@ -27,6 +27,7 @@ class Prefs(context: Context) {
         val RECENT = stringPreferencesKey("recent_channels")
         val LIVE_FORMAT = stringPreferencesKey("live_format")
         val USER_AGENT = stringPreferencesKey("user_agent")
+        val OMDB_KEY = stringPreferencesKey("omdb_key")
     }
 
     val account: Flow<Account?> = ds.data.map { p ->
@@ -38,6 +39,18 @@ class Prefs(context: Context) {
     val recentChannels: Flow<List<Int>> = ds.data.map { decodeRecent(it) }.distinctUntilChanged()
     val liveFormat: Flow<String> = ds.data.map { it[K.LIVE_FORMAT] ?: "ts" }.distinctUntilChanged()
     val userAgent: Flow<String> = ds.data.map { it[K.USER_AGENT] ?: DEFAULT_USER_AGENT }.distinctUntilChanged()
+
+    val omdbKey: Flow<String> = ds.data.map { it[K.OMDB_KEY].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setOmdbKey(key: String) {
+        ds.edit { p ->
+            if (key.isBlank()) {
+                p.remove(K.OMDB_KEY)
+            } else {
+                p[K.OMDB_KEY] = key.trim()
+            }
+        }
+    }
 
     suspend fun setAccount(a: Account?) {
         ds.edit { p ->
@@ -117,6 +130,6 @@ class Prefs(context: Context) {
         p[K.RECENT]?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty()
 
     companion object {
-        const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 12; Google TV) SalamiTV/1.0"
+        const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android 12; Google TV) SalamaTV/1.0"
     }
 }

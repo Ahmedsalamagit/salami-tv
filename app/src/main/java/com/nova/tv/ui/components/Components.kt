@@ -79,7 +79,11 @@ data class TileRow(
     val title: String,
     val tiles: List<Tile>,
     val landscape: Boolean = false,
-)
+    /** The complete list for "View all", when the row only shows the first few. */
+    val more: (() -> List<Tile>)? = null,
+) {
+    fun allTiles(): List<Tile> = (more?.invoke() ?: tiles).distinctBy { it.key }
+}
 
 @Composable
 fun PosterCard(
@@ -382,13 +386,61 @@ fun LoadingOrError(
 }
 
 @Composable
-fun MetaLine(parts: List<String?>, rating: Double?, modifier: Modifier = Modifier) {
+fun MetaLine(
+    parts: List<String?>,
+    rating: Double?,
+    modifier: Modifier = Modifier,
+    imdb: com.nova.tv.data.ImdbRating? = null,
+) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (rating != null && rating > 0) {
+        if (imdb != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "IMDb",
+                    color = Color.Black,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(Nova.Gold).padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(imdb.rating, color = Nova.TextHi, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            imdb.rottenTomatoes?.let { Text("🍅 $it", color = Nova.TextMid, fontSize = 13.sp) }
+        } else if (rating != null && rating > 0) {
             Text("★ ${"%.1f".format(rating)}", color = Nova.Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         parts.filterNotNull().filter { it.isNotBlank() }.forEach {
             Text(it, color = Nova.TextMid, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** The last card in every row: opens the whole list as a full-screen grid. */
+@Composable
+fun ViewAllCard(
+    landscape: Boolean,
+    onClick: () -> Unit,
+    onFocused: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    posterWidth: Dp = 124.dp,
+    landscapeWidth: Dp = 210.dp,
+) {
+    val size = if (landscape) Modifier.size(landscapeWidth, landscapeWidth * 9f / 16f) else Modifier.size(posterWidth, posterWidth * 1.5f)
+    FocusCard(onClick = onClick, onFocused = onFocused, focusRequester = focusRequester, modifier = size) { focused ->
+        Box(
+            Modifier.fillMaxSize().background(if (focused) Nova.SurfaceHi else Nova.Surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(if (focused) Color.White else Color.White.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("→", color = if (focused) Color.Black else Nova.TextHi, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("View all", color = Nova.TextHi, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.navigation.navArgument
 import com.nova.tv.ui.CatalogViewModel
 import com.nova.tv.ui.MainNav
 import com.nova.tv.ui.MainScreen
+import com.nova.tv.ui.screens.FullListScreen
 import com.nova.tv.ui.detail.MovieDetailScreen
 import com.nova.tv.ui.detail.SeriesDetailScreen
 import com.nova.tv.ui.screens.LoginScreen
@@ -77,6 +78,7 @@ private fun NovaRoot() {
         MainNav(
             openMovie = { nav.navigate("movie/$it") },
             openSeries = { nav.navigate("series/$it") },
+            openFullList = { nav.navigate("full") },
             logout = {
                 nav.navigate("login") { popUpTo("main") { inclusive = true } }
             },
@@ -101,6 +103,9 @@ private fun NovaRoot() {
         composable("main") {
             MainScreen(catalog, mainNav)
         }
+        composable("full") {
+            FullListScreen(mainNav)
+        }
         composable("movie/{id}", arguments = listOf(navArgument("id") { type = NavType.IntType })) { entry ->
             MovieDetailScreen(entry.arguments?.getInt("id") ?: 0)
         }
@@ -113,6 +118,6 @@ private fun NovaRoot() {
 @Composable
 private fun Splash() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("SALAMI TV", color = Nova.TextHi, fontSize = 44.sp, fontWeight = FontWeight.Black)
+        Text("SALAMA TV", color = Nova.TextHi, fontSize = 44.sp, fontWeight = FontWeight.Black)
     }
 }

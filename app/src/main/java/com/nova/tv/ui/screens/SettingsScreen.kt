@@ -56,6 +56,9 @@ fun SettingsScreen(catalog: CatalogViewModel, nav: MainNav) {
     val savedUa by app.prefs.userAgent.collectAsStateWithLifecycle(initialValue = Prefs.DEFAULT_USER_AGENT)
     var ua by remember { mutableStateOf("") }
     LaunchedEffect(savedUa) { ua = savedUa }
+    val savedOmdb by app.prefs.omdbKey.collectAsStateWithLifecycle(initialValue = "")
+    var omdb by remember { mutableStateOf("") }
+    LaunchedEffect(savedOmdb) { omdb = savedOmdb }
     var refreshKey by remember { mutableIntStateOf(0) }
     val account = app.repo.account
 
@@ -145,6 +148,27 @@ fun SettingsScreen(catalog: CatalogViewModel, nav: MainNav) {
                     }
                 },
             )
+        }
+
+        Spacer(Modifier.height(26.dp))
+        Text("IMDb ratings", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (savedOmdb.isBlank()) "Add a free OMDb key to show IMDb and Rotten Tomatoes scores. Get one at omdbapi.com → API Key → FREE, then confirm the email they send. Until then, your provider's rating is shown."
+            else "IMDb ratings are on. Results are cached, so the free 1,000 lookups a day go a long way.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.width(560.dp),
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TvTextField(value = omdb, onValueChange = { omdb = it }, placeholder = "OMDb API key (8 characters)", modifier = Modifier.width(420.dp))
+            TvButton("Save", onClick = {
+                scope.launch {
+                    app.prefs.setOmdbKey(omdb)
+                    app.ratings.keyChanged()
+                    toast(if (omdb.isBlank()) "IMDb ratings off" else "IMDb ratings on")
+                }
+            })
         }
 
         Spacer(Modifier.height(26.dp))

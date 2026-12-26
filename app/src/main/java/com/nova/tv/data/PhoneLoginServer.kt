@@ -30,7 +30,7 @@ import java.net.URLDecoder
  */
 class PhoneLoginServer(
     /** Try the details; return null on success or an error message to show on the phone. */
-    private val onSubmit: suspend (server: String, user: String, pass: String) -> String?,
+    private val onSubmit: suspend (server: String, user: String, pass: String, omdbKey: String) -> String?,
     /** Called after the phone has been told it worked. */
     private val onSuccess: () -> Unit,
 ) {
@@ -131,7 +131,7 @@ class PhoneLoginServer(
                             val server = body["server"].orEmpty()
                             val user = body["username"].orEmpty()
                             val pass = body["password"].orEmpty()
-                            val error = onSubmit(server, user, pass)
+                            val error = onSubmit(server, user, pass, body["omdb"].orEmpty())
                             if (error == null) {
                                 send(200, page(done()))
                                 onSuccess()
@@ -183,7 +183,7 @@ class PhoneLoginServer(
     private fun page(content: String) = """
         <!DOCTYPE html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Salami TV sign-in</title>
+        <title>Salama TV sign-in</title>
         <style>
           *{box-sizing:border-box}
           body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#0A0A0F;color:#F5F5F7;
@@ -207,7 +207,7 @@ class PhoneLoginServer(
 
     private fun form(error: String?, server: String, user: String) = """
         <div class="logo">S</div>
-        <h1>Sign in to Salami TV</h1>
+        <h1>Sign in to Salama TV</h1>
         <p>Enter the Xtream Codes details from your IPTV provider. They go straight to your TV over your home Wi-Fi.</p>
         ${if (error != null) "<div class=\"err\">${esc(error)}</div>" else ""}
         <form method="POST" action="/login" onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Checking on your TV…';">
@@ -219,6 +219,8 @@ class PhoneLoginServer(
           <input name="username" value="${esc(user)}" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="username">
           <label>Password</label>
           <input name="password" type="password" autocomplete="current-password">
+          <label>IMDb ratings key <span style="color:#777788">(optional, free from omdbapi.com)</span></label>
+          <input name="omdb" autocapitalize="off" autocorrect="off" spellcheck="false">
           <button type="submit">Sign in on TV</button>
         </form>
         <div class="hint">Tip: you can paste your full M3U link (…/get.php?username=…&amp;password=…) into Server and leave the other two empty.</div>
@@ -227,7 +229,7 @@ class PhoneLoginServer(
     private fun done() = """
         <div class="big">✅</div>
         <h1>You're in</h1>
-        <p>Salami TV is loading your channels and library. You can put your phone down.</p>
+        <p>Salama TV is loading your channels and library. You can put your phone down.</p>
     """.trimIndent()
 
     private fun expired() = """

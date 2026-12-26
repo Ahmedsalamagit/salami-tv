@@ -48,6 +48,8 @@ data class MovieInfo(
     val backdrop: String?,
     val poster: String?,
     val rating: Double?,
+    val trailer: String? = null,
+    val imdbId: String? = null,
 ) {
     val year: String? get() = releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) } ?: movie.year
 }
@@ -75,6 +77,8 @@ data class SeriesInfo(
     val releaseDate: String?,
     val rating: Double?,
     val episodes: Map<Int, List<Episode>>,
+    val trailer: String? = null,
+    val imdbId: String? = null,
 ) {
     val seasons: List<Int> get() = episodes.keys.sorted()
     val year: String? get() = releaseDate?.take(4)?.takeIf { it.all(Char::isDigit) }

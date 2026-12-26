@@ -29,7 +29,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SalamiTV-apk
+          name: SalamaTV-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
@@ -38,7 +38,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Salami TV build ${{ github.run_number }}
+          name: Salama TV build ${{ github.run_number }}
           body: |
             Install on Google TV with the Downloader app:
             https://github.com/${{ github.repository }}/releases/latest/download/app-release.apk

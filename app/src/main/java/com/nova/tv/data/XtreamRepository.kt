@@ -164,6 +164,8 @@ class XtreamRepository(private val context: Context, private val http: OkHttpCli
             backdrop = info.firstStr("backdrop_path"),
             poster = info.str("movie_image") ?: info.str("cover_big") ?: movie.poster,
             rating = info.dbl("rating")?.takeIf { it > 0 } ?: movie.rating,
+            trailer = info.str("youtube_trailer") ?: info.str("trailer"),
+            imdbId = (info.str("imdb_id") ?: info.str("imdb"))?.takeIf { it.startsWith("tt") },
         )
     }
 
@@ -216,6 +218,8 @@ class XtreamRepository(private val context: Context, private val http: OkHttpCli
             releaseDate = info.str("releaseDate") ?: info.str("release_date") ?: info.str("releasedate"),
             rating = info.dbl("rating")?.takeIf { it > 0 } ?: base?.rating,
             episodes = eps.mapValues { (_, v) -> v.distinctBy { it.id }.sortedBy { it.episodeNum } }.toSortedMap(),
+            trailer = info.str("youtube_trailer") ?: info.str("trailer"),
+            imdbId = (info.str("imdb_id") ?: info.str("imdb"))?.takeIf { it.startsWith("tt") },
         )
     }
 

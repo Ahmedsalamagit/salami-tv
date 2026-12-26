@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.MaterialTheme
@@ -59,9 +60,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.nova.tv.NovaApp
 import com.nova.tv.data.Favorite
+import com.nova.tv.data.ImdbRating
 import com.nova.tv.data.MovieInfo
 import com.nova.tv.data.SeriesInfo
 import com.nova.tv.player.Playback
+import com.nova.tv.player.Trailers
 import com.nova.tv.ui.components.LandscapeCard
 import com.nova.tv.ui.components.LoadingOrError
 import com.nova.tv.ui.components.MetaLine
@@ -119,6 +122,9 @@ private fun MovieDetail(info: MovieInfo) {
     val m = info.movie
     val progress = progressList.firstOrNull { it.key == "movie:${m.streamId}" }
     val isFav = favs.any { it.type == "movie" && it.id == m.streamId }
+    val imdb by produceState<ImdbRating?>(null, m.streamId) {
+        value = app.ratings.lookup("movie", m.name, info.year, info.imdbId)
+    }
     val playFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(60); runCatching { playFocus.requestFocus() } }
 
@@ -127,7 +133,7 @@ private fun MovieDetail(info: MovieInfo) {
             Column(Modifier.width(520.dp)) {
                 Text(m.name, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
-                MetaLine(listOf(info.year, formatDuration(info.durationSecs), info.genre), info.rating)
+                MetaLine(listOf(info.year, formatDuration(info.durationSecs), info.genre), info.rating, imdb = imdb)
                 Spacer(Modifier.height(22.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (progress != null) {
@@ -140,6 +146,7 @@ private fun MovieDetail(info: MovieInfo) {
                     } else {
                         TvButton("Play", onClick = { Playback.playMovie(context, info, 0) }, icon = Icons.Rounded.PlayArrow, primary = true, focusRequester = playFocus)
                     }
+                    TvButton("Trailer", onClick = { Trailers.open(context, info.trailer, m.name, info.year) }, icon = Icons.Rounded.Movie)
                     TvButton(
                         if (isFav) "In My List" else "My List",
                         onClick = { scope.launch { toggle(context, Favorite("movie", m.streamId, m.name, info.poster)) } },
@@ -155,6 +162,7 @@ private fun MovieDetail(info: MovieInfo) {
                 Spacer(Modifier.height(14.dp))
                 info.cast?.let { Credit("Starring", it) }
                 info.director?.let { Credit("Director", it) }
+                Credit("Trailer", Trailers.link(info.trailer, m.name, info.year).removePrefix("https://www."))
             }
         }
     }
@@ -187,6 +195,9 @@ private fun SeriesDetail(info: SeriesInfo) {
     val progressList by app.prefs.progress.collectAsStateWithLifecycle(initialValue = emptyList())
     val favs by app.prefs.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val isFav = favs.any { it.type == "series" && it.id == info.seriesId }
+    val imdb by produceState<ImdbRating?>(null, info.seriesId) {
+        value = app.ratings.lookup("series", info.name, info.year, info.imdbId)
+    }
     val progressById = remember(progressList) { progressList.associateBy { it.id } }
     val lastWatched = progressList.filter { it.seriesId == info.seriesId }.maxByOrNull { it.updatedAt }
     val allEpisodes = remember(info) { info.episodes.values.flatten() }
@@ -208,7 +219,7 @@ private fun SeriesDetail(info: SeriesInfo) {
                 Text(info.name, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(10.dp))
                 val seasonCount = info.seasons.size
-                MetaLine(listOf(info.year, if (seasonCount > 0) "$seasonCount Season${if (seasonCount > 1) "s" else ""}" else null, info.genre), info.rating)
+                MetaLine(listOf(info.year, if (seasonCount > 0) "$seasonCount Season${if (seasonCount > 1) "s" else ""}" else null, info.genre), info.rating, imdb = imdb)
                 Spacer(Modifier.height(12.dp))
                 info.plot?.let { Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(18.dp))
@@ -222,6 +233,7 @@ private fun SeriesDetail(info: SeriesInfo) {
                             icon = Icons.Rounded.PlayArrow, primary = true, focusRequester = playFocus,
                         )
                     }
+                    TvButton("Trailer", onClick = { Trailers.open(context, info.trailer, info.name, info.year) }, icon = Icons.Rounded.Movie)
                     TvButton(
                         if (isFav) "In My List" else "My List",
                         onClick = { scope.launch { toggle(context, Favorite("series", info.seriesId, info.name, info.cover)) } },

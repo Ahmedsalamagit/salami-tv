@@ -61,7 +61,7 @@ private fun TabContent(rows: List<TileRow>?, state: CatalogState, catalog: Catal
             onRetry = { catalog.load(force = true) },
         )
     } else {
-        BrowseScreen(rows = rows, onClick = actions::open, onLongClick = actions::toggleFavorite)
+        BrowseScreen(rows = rows, onClick = actions::open, onLongClick = actions::toggleFavorite, onViewAll = actions::viewAll)
     }
 }
 
@@ -96,21 +96,29 @@ private fun buildHomeRows(
     if (recentChannels.isNotEmpty()) rows += TileRow("recentlive", "Recently Watched Channels", recentChannels, landscape = true)
 
     val newestMovies = s.movies.sortedByDescending { it.added }
-    if (newestMovies.isNotEmpty()) rows += TileRow("newmovies", "New Movies", newestMovies.take(40).map { it.toTile() })
+    if (newestMovies.isNotEmpty()) rows += TileRow("newmovies", "New Movies", newestMovies.take(40).map { it.toTile() }, more = { newestMovies.map { it.toTile() } })
 
     val newestShows = s.series.sortedByDescending { it.lastModified }
-    if (newestShows.isNotEmpty()) rows += TileRow("newshows", "New Episodes", newestShows.take(40).map { it.toTile() })
+    if (newestShows.isNotEmpty()) rows += TileRow("newshows", "New Episodes", newestShows.take(40).map { it.toTile() }, more = { newestShows.map { it.toTile() } })
 
     val topMovies = newestMovies.take(1500).filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.take(40)
-    if (topMovies.isNotEmpty()) rows += TileRow("topmovies", "Top Rated Movies", topMovies.map { it.toTile() })
+    if (topMovies.isNotEmpty()) rows += TileRow(
+        "topmovies", "Top Rated Movies", topMovies.map { it.toTile() },
+        more = { s.movies.filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.map { it.toTile() } },
+    )
 
     val topShows = newestShows.take(1500).filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.take(40)
-    if (topShows.isNotEmpty()) rows += TileRow("topshows", "Top Rated Shows", topShows.map { it.toTile() })
+    if (topShows.isNotEmpty()) rows += TileRow(
+        "topshows", "Top Rated Shows", topShows.map { it.toTile() },
+        more = { s.series.filter { (it.rating ?: 0.0) >= 6.5 }.sortedByDescending { it.rating }.map { it.toTile() } },
+    )
 
     // A taste of live TV from the first few categories.
     val liveByCat = s.live.groupBy { it.categoryId }
     s.liveCats.take(3).forEach { c ->
-        liveByCat[c.id]?.take(30)?.let { list -> rows += TileRow("live_${c.id}", "Live · ${c.name}", list.map { it.toTile() }, landscape = true) }
+        liveByCat[c.id]?.let { all ->
+            rows += TileRow("live_${c.id}", "Live · ${c.name}", all.take(30).map { it.toTile() }, landscape = true, more = { all.map { it.toTile() } })
+        }
     }
     return rows.clean()
 }
@@ -121,7 +129,8 @@ private fun buildMovieRows(s: CatalogState, favs: List<Favorite>): List<TileRow>
     val myList = favs.filter { it.type == "movie" }.mapNotNull { byId[it.id]?.toTile() }
     if (myList.isNotEmpty()) rows += TileRow("mylist", "My List", myList)
     if (s.movies.isNotEmpty()) {
-        rows += TileRow("recent", "Recently Added", s.movies.sortedByDescending { it.added }.take(60).map { it.toTile() })
+        val sorted = s.movies.sortedByDescending { it.added }
+        rows += TileRow("recent", "Recently Added", sorted.take(60).map { it.toTile() }, more = { sorted.map { it.toTile() } })
     }
     val byCat = s.movies.groupBy { it.categoryId }
     s.vodCats.forEach { c ->
@@ -141,7 +150,8 @@ private fun buildShowRows(s: CatalogState, favs: List<Favorite>): List<TileRow> 
     val myList = favs.filter { it.type == "series" }.mapNotNull { byId[it.id]?.toTile() }
     if (myList.isNotEmpty()) rows += TileRow("mylist", "My List", myList)
     if (s.series.isNotEmpty()) {
-        rows += TileRow("recent", "Recently Updated", s.series.sortedByDescending { it.lastModified }.take(60).map { it.toTile() })
+        val sorted = s.series.sortedByDescending { it.lastModified }
+        rows += TileRow("recent", "Recently Updated", sorted.take(60).map { it.toTile() }, more = { sorted.map { it.toTile() } })
     }
     val byCat = s.series.groupBy { it.categoryId }
     s.seriesCats.forEach { c ->

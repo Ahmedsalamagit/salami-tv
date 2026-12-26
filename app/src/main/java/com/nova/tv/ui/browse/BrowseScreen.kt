@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.nova.tv.NovaApp
+import com.nova.tv.data.ImdbRating
 import com.nova.tv.data.LiveChannel
 import com.nova.tv.data.Movie
 import com.nova.tv.data.Series
@@ -59,6 +61,7 @@ import com.nova.tv.ui.components.PosterCard
 import com.nova.tv.ui.components.Tile
 import com.nova.tv.ui.components.TileKind
 import com.nova.tv.ui.components.TileRow
+import com.nova.tv.ui.components.ViewAllCard
 import com.nova.tv.ui.components.formatDuration
 import com.nova.tv.ui.theme.Nova
 import kotlinx.coroutines.delay
@@ -103,6 +106,7 @@ data class SpotDetail(
     val meta: List<String?>,
     val rating: Double?,
     val plot: String?,
+    val imdb: ImdbRating? = null,
 )
 
 @Composable
@@ -110,6 +114,7 @@ fun BrowseScreen(
     rows: List<TileRow>,
     onClick: (Tile) -> Unit,
     onLongClick: (Tile) -> Unit,
+    onViewAll: (TileRow) -> Unit,
     memory: FocusMemory = rememberFocusMemory(),
 ) {
     var focused by remember { mutableStateOf<Tile?>(null) }
@@ -123,6 +128,7 @@ fun BrowseScreen(
                 onFocused = { focused = it },
                 onClick = onClick,
                 onLongClick = onLongClick,
+                onViewAll = onViewAll,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -137,6 +143,7 @@ fun TileRows(
     onFocused: (Tile) -> Unit,
     onClick: (Tile) -> Unit,
     onLongClick: (Tile) -> Unit,
+    onViewAll: (TileRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // 46dp keeps the row title visible above the focused card.
@@ -148,7 +155,7 @@ fun TileRows(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(rows, key = { _, r -> r.key }, contentType = { _, r -> if (r.landscape) 1 else 0 }) { index, row ->
-                TileRowView(row, index == 0, memory, onFocused, onClick, onLongClick)
+                TileRowView(row, index == 0, memory, onFocused, onClick, onLongClick, onViewAll)
             }
         }
     }
@@ -163,6 +170,7 @@ private fun TileRowView(
     onFocused: (Tile) -> Unit,
     onClick: (Tile) -> Unit,
     onLongClick: (Tile) -> Unit,
+    onViewAll: (TileRow) -> Unit,
 ) {
     Column {
         Text(
@@ -197,6 +205,23 @@ private fun TileRowView(
                     } else {
                         PosterCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
                     }
+                }
+                item(key = "__view_all__") {
+                    val memKey = row.key + "/__view_all__"
+                    val fr = remember { FocusRequester() }
+                    LaunchedEffect(Unit) {
+                        if (memory.pending && memory.key == memKey) {
+                            memory.pending = false
+                            delay(40)
+                            runCatching { fr.requestFocus() }
+                        }
+                    }
+                    ViewAllCard(
+                        landscape = row.landscape,
+                        onClick = { onViewAll(row) },
+                        onFocused = { memory.set(memKey) },
+                        focusRequester = fr,
+                    )
                 }
             }
         }
@@ -248,7 +273,7 @@ fun Spotlight(tile: Tile?) {
             ) {
                 Text(d.title, style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
-                MetaLine(d.meta, d.rating)
+                MetaLine(d.meta, d.rating, imdb = d.imdb)
                 if (!d.plot.isNullOrBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Text(d.plot, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -271,6 +296,7 @@ private suspend fun richDetail(t: Tile): SpotDetail? {
         when (val r = t.ref) {
             is Movie -> {
                 val i = repo.movieInfo(r.streamId)
+                val imdb = NovaApp.instance.ratings.lookup("movie", r.name, i.year, i.imdbId)
                 SpotDetail(
                     title = r.name,
                     image = i.backdrop ?: i.poster,
@@ -278,10 +304,12 @@ private suspend fun richDetail(t: Tile): SpotDetail? {
                     meta = listOf(i.year, formatDuration(i.durationSecs), i.genre),
                     rating = i.rating,
                     plot = i.plot,
+                    imdb = imdb,
                 )
             }
             is Series -> {
                 val i = repo.seriesInfo(r.seriesId)
+                val imdb = NovaApp.instance.ratings.lookup("series", i.name, i.year ?: r.year, i.imdbId)
                 val seasons = i.seasons.size
                 SpotDetail(
                     title = i.name,
@@ -290,6 +318,7 @@ private suspend fun richDetail(t: Tile): SpotDetail? {
                     meta = listOf(i.year ?: r.year, if (seasons > 0) "$seasons Season${if (seasons > 1) "s" else ""}" else null, i.genre),
                     rating = i.rating,
                     plot = i.plot,
+                    imdb = imdb,
                 )
             }
             is LiveChannel -> {

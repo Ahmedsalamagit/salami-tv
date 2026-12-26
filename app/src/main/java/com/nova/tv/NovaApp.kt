@@ -6,6 +6,7 @@ import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.nova.tv.data.Prefs
+import com.nova.tv.data.Ratings
 import com.nova.tv.data.XtreamRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,8 @@ class NovaApp : Application(), ImageLoaderFactory {
     lateinit var http: OkHttpClient
         private set
     lateinit var repo: XtreamRepository
+        private set
+    lateinit var ratings: Ratings
         private set
 
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -46,6 +49,7 @@ class NovaApp : Application(), ImageLoaderFactory {
             }
             .build()
         repo = XtreamRepository(this, http)
+        ratings = Ratings(this, http, prefs)
         appScope.launch { prefs.userAgent.collect { userAgent = it } }
     }
 

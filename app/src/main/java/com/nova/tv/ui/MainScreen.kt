@@ -77,8 +77,14 @@ import kotlinx.coroutines.launch
 class MainNav(
     val openMovie: (Int) -> Unit,
     val openSeries: (Int) -> Unit,
+    val openFullList: () -> Unit,
     val logout: () -> Unit,
 )
+
+/** Hands the row to the full-list screen (rows can be huge, so they aren't put in the route). */
+object FullList {
+    var row: com.nova.tv.ui.components.TileRow? = null
+}
 
 enum class Tab(val label: String, val icon: ImageVector) {
     SEARCH("Search", Icons.Rounded.Search),
@@ -102,6 +108,11 @@ class TileActions(
             TileKind.LIVE -> (t.ref as? LiveChannel)?.let { Playback.playLive(context, it, LiveFilter.ALL) }
             TileKind.RESUME -> (t.ref as? WatchProgress)?.let { p -> scope.launch { Playback.resume(context, p) } }
         }
+    }
+
+    fun viewAll(row: com.nova.tv.ui.components.TileRow) {
+        FullList.row = row
+        nav.openFullList()
     }
 
     fun toggleFavorite(t: Tile) {
@@ -212,7 +223,7 @@ private fun SideRail(
                 }
                 if (expanded) {
                     Text(
-                        "SALAMI TV",
+                        "SALAMA TV",
                         color = Nova.TextHi,
                         fontWeight = FontWeight.Black,
                         fontSize = 18.sp,

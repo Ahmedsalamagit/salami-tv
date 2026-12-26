@@ -97,8 +97,12 @@ fun LoginScreen(onSignedIn: () -> Unit) {
     // ---- phone (QR) sign-in
     val phoneServer = remember {
         PhoneLoginServer(
-            onSubmit = { s, u, p ->
+            onSubmit = { s, u, p, omdbKey ->
                 withContext(Dispatchers.Main) { phoneStatus = "Checking the details from your phone…" }
+                if (omdbKey.isNotBlank()) {
+                    app.prefs.setOmdbKey(omdbKey)
+                    app.ratings.keyChanged()
+                }
                 val err = attempt(s, u, p)
                 withContext(Dispatchers.Main) { phoneStatus = err?.let { "Phone sign-in failed: $it" } }
                 err
@@ -161,7 +165,7 @@ fun LoginScreen(onSignedIn: () -> Unit) {
                     contentAlignment = Alignment.Center,
                 ) { Text("S", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black) }
                 Spacer(Modifier.width(14.dp))
-                Text("SALAMI TV", color = Nova.TextHi, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Text("SALAMA TV", color = Nova.TextHi, fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
             Spacer(Modifier.height(26.dp))
             val code = qr

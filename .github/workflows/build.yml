@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,3 +32,15 @@ jobs:
           name: NovaTV-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Publish release (permanent download link)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Nova TV build ${{ github.run_number }}
+          body: |
+            Install on Google TV with the Downloader app:
+            https://github.com/${{ github.repository }}/releases/latest/download/app-release.apk
+          files: app/build/outputs/apk/release/app-release.apk
+          make_latest: true

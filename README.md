@@ -35,13 +35,13 @@ It always points to the newest build.
 
 ## Build it — option 1: GitHub builds it for you (no Android Studio)
 
-1. Push this folder to a **private** GitHub repo (the signing key is in `app/nova.keystore`).
+1. Push this folder to a **private** GitHub repo (the signing key is in `app/salama.keystore`).
 2. Open the repo's **Actions** tab. The *Build APK* workflow runs on every push (or press *Run workflow*).
 3. When it goes green, download the **SalamaTV-apk** artifact (a zip with the `.apk` inside).
 
 ## Build it — option 2: Android Studio
 
-1. Open the `NovaTV` folder in Android Studio (Ladybug or newer). Let Gradle sync.
+1. Open the `salami-tv` folder in Android Studio (Ladybug or newer). Let Gradle sync.
 2. Build → Build App Bundle(s)/APK(s) → Build APK(s). Or press Run with the TV connected over ADB (below).
 
 ## Install on Google TV
@@ -75,7 +75,7 @@ Settings has:
 ## Project layout
 
 ```
-app/src/main/java/com/nova/tv/
+app/src/main/java/com/salama/tv/
   data/      XtreamRepository (API, disk cache), JsonParsing (lenient streaming parser), Prefs (DataStore), models
   ui/        MainScreen (side menu), browse/ (spotlight + rows), live/, detail/, screens/ (home, search, settings, login)
   player/    PlayerActivity (Media3, reconnect logic, zapping), overlay, Playback helpers

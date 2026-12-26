@@ -6,11 +6,11 @@ plugins {
 }
 
 android {
-    namespace = "com.nova.tv"
+    namespace = "com.salama.tv"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.nova.tv"
+        applicationId = "com.salama.tv"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
@@ -20,17 +20,17 @@ android {
     // A fixed key so every build (local or GitHub Actions) installs as an update
     // over the previous one. Keep the repo private.
     signingConfigs {
-        create("nova") {
-            storeFile = file("nova.keystore")
-            storePassword = "novatv123"
-            keyAlias = "nova"
-            keyPassword = "novatv123"
+        create("salama") {
+            storeFile = file("salama.keystore")
+            storePassword = "salamatv123"
+            keyAlias = "salama"
+            keyPassword = "salamatv123"
         }
     }
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("nova")
+            signingConfig = signingConfigs.getByName("salama")
         }
         release {
             isMinifyEnabled = true
@@ -39,7 +39,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("nova")
+            signingConfig = signingConfigs.getByName("salama")
         }
     }
 

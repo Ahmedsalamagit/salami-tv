@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nova_bg">#FF0A0A0F</color>
+    <color name="salama_bg">#FF0A0A0F</color>
 
-    <style name="Theme.Nova" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/nova_bg</item>
+    <style name="Theme.Salama" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/salama_bg</item>
         <item name="android:colorAccent">#FF8B5CF6</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/nova_bg</item>
+        <item name="android:navigationBarColor">@color/salama_bg</item>
     </style>
 
-    <style name="Theme.Nova.Player">
+    <style name="Theme.Salama.Player">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowFullscreen">true</item>
     </style>

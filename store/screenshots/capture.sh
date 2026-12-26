@@ -73,4 +73,6 @@ for i in 1 2 3 4 5; do key KEYCODE_DPAD_DOWN; done
 key KEYCODE_DPAD_CENTER
 shot 08-settings 5
 
+adb logcat -d -v time > "$OUT/logcat.txt" || true
+grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 || true
 ls -la "$OUT"

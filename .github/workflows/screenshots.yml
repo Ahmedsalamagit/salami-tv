@@ -7,6 +7,9 @@ on:
       - "store/screenshots/**"
       - ".github/workflows/screenshots.yml"
 
+permissions:
+  contents: write
+
 jobs:
   screenshots:
     runs-on: ubuntu-latest
@@ -49,6 +52,16 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: bash store/screenshots/capture.sh
+
+      - name: Save screenshots to the repo
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f store/screenshots/out
+          git commit -m "Update store screenshots [skip ci]" || echo "nothing to commit"
+          git pull --rebase -X theirs || true
+          git push || true
 
       - name: Upload screenshots
         if: always()

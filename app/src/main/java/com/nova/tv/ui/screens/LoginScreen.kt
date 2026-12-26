@@ -83,9 +83,9 @@ fun LoginScreen(onSignedIn: () -> Unit) {
         if (s.isEmpty() || u.isEmpty() || p.isEmpty()) return "Fill in all three fields"
         val acc = Account(XtreamRepository.normalizeServer(s), u, p)
         return try {
-            app.repo.login(acc)
-            app.repo.setAccount(acc)
-            app.prefs.setAccount(acc)
+            val (working, _) = app.repo.loginResolving(acc)
+            app.repo.setAccount(working)
+            app.prefs.setAccount(working)
             null
         } catch (e: CancellationException) {
             throw e

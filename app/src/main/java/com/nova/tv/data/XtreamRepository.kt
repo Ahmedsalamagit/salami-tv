@@ -20,6 +20,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import javax.net.ssl.SSLException
 
 /**
  * Talks to the Xtream Codes player_api.php.
@@ -82,6 +83,26 @@ class XtreamRepository(private val context: Context, private val http: OkHttpCli
     }
 
     suspend fun accountInfo(): AccountInfo = login(acc())
+
+    /**
+     * Logs in, and if an https:// address fails the TLS handshake (classic symptom:
+     * "Unable to parse TLS packet header" because the port only speaks plain HTTP),
+     * retries the same host and port over http://. Returns the address that worked.
+     */
+    suspend fun loginResolving(a: Account): Pair<Account, AccountInfo> = try {
+        a to login(a)
+    } catch (e: SSLException) {
+        if (a.server.startsWith("https://", ignoreCase = true)) {
+            val plain = a.copy(server = "http://" + a.server.substring("https://".length))
+            try {
+                plain to login(plain)
+            } catch (e2: SSLException) {
+                throw IOException("Secure connection to the server failed. Check the address and port.")
+            }
+        } else {
+            throw IOException("Secure connection to the server failed. Check the address and port.")
+        }
+    }
 
     // ------------------------------------------------------------------ catalog lists
 

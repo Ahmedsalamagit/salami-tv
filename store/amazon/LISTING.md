@@ -66,4 +66,4 @@ Salama TV is a player for the user's own Xtream Codes IPTV subscription and ship
 | Large icon (512×512) | icon-512x512.png |
 | Fire TV app icon (1280×720) | firetv-app-icon-1280x720.png |
 | Fire TV background (1920×1080) | firetv-background-1920x1080.jpg |
-| Screenshots (1920×1080) | ../screenshots/ (generated from the app with sample content) |
+| Screenshots (1920×1080) | ../screenshots/out/01-sign-in.png … 08-movies.png (real app screens; the titles, posters and channels are invented sample content) |

@@ -61,6 +61,6 @@ sleep 12
 key KEYCODE_DPAD_RIGHT KEYCODE_DPAD_RIGHT
 shot 08-movies 6
 
-adb logcat -d -v time > "$OUT/logcat.txt" || true
-grep -A 30 "FATAL EXCEPTION" "$OUT/logcat.txt" | head -80 || true
+adb logcat -d -v time > /tmp/logcat.txt || true
+grep -A 30 "FATAL EXCEPTION" /tmp/logcat.txt | head -80 || true
 ls -la "$OUT"

@@ -56,7 +56,20 @@ private fun SalamaRoot() {
     val catalog: CatalogViewModel = viewModel()
     var start by remember { mutableStateOf<String?>(null) }
 
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     LaunchedEffect(Unit) {
+        // Debug builds only: allow `adb shell am start ... --es server ... --es user ... --es pass ...`
+        // so the store-screenshot job can sign in without typing on the emulator.
+        val debuggable = (app.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val extras = activity?.intent?.extras
+        if (debuggable && extras?.getString("server") != null) {
+            val a = com.salama.tv.data.Account(
+                com.salama.tv.data.XtreamRepository.normalizeServer(extras.getString("server").orEmpty()),
+                extras.getString("user").orEmpty(),
+                extras.getString("pass").orEmpty(),
+            )
+            app.prefs.setAccount(a)
+        }
         val acc = app.prefs.account.first()
         start = if (acc != null) {
             app.repo.setAccount(acc)

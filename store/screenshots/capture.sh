@@ -18,9 +18,11 @@ adb install -r "$APK"
 open_
 shot 01-sign-in 10
 
-# 2. Sign in to the sample provider, Home
+# 2. Sign in to the sample provider, then reopen the app like a normal day: Home
 open_ --es server http://10.0.2.2:8000 --es user demo --es pass demo
 sleep 30
+open_
+sleep 15
 key KEYCODE_DPAD_RIGHT
 shot 02-home 6
 
@@ -47,7 +49,8 @@ key KEYCODE_DPAD_RIGHT KEYCODE_DPAD_DOWN
 shot 06-live-tv 6
 
 # 7. Franco search: "beit el 3ela" finds بيت العائلة
-open_ --es tab search --es query "beit el 3ela" --ez franco true
+adb shell am force-stop $PKG; sleep 1
+adb shell "am start -n $PKG/.MainActivity --es tab search --es query 'beit el 3ela' --ez franco true"
 sleep 12
 key KEYCODE_DPAD_DOWN
 shot 07-franco-search 5

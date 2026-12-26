@@ -48,6 +48,10 @@ class Ratings(private val context: Context, private val http: OkHttpClient, priv
     private val lock = Mutex()
     private var loaded = false
     @Volatile private var keyRejected = false
+    /** Set when OMDb says the daily limit is used up; we stop asking until then. */
+    @Volatile private var pausedUntil = 0L
+
+    private class LimitReached : Exception()
 
     suspend fun lookup(type: String, name: String, year: String?, imdbId: String? = null): ImdbRating? {
         val key = prefs.omdbKey.first()
@@ -56,6 +60,8 @@ class Ratings(private val context: Context, private val http: OkHttpClient, priv
         val (title, parsedYear) = cleanTitle(name)
         val y = year?.take(4)?.takeIf { it.length == 4 && it.all(Char::isDigit) } ?: parsedYear
         val cacheKey = imdbId ?: "$type|${title.lowercase()}|${y.orEmpty()}"
+
+        if (System.currentTimeMillis() < pausedUntil) return cache[cacheKey]?.toRating()
 
         cache[cacheKey]?.let { e ->
             val age = System.currentTimeMillis() - e.at
@@ -72,8 +78,11 @@ class Ratings(private val context: Context, private val http: OkHttpClient, priv
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: LimitReached) {
+            pausedUntil = System.currentTimeMillis() + 60 * 60 * 1000L // try again in an hour
+            return cache[cacheKey]?.toRating()
         } catch (e: Exception) {
-            return cache[cacheKey]?.toRating() // offline: use whatever we had
+            return cache[cacheKey]?.toRating() // offline: use whatever we had, cache nothing
         }
         val stored = (entry ?: Entry()).copy(at = System.currentTimeMillis())
         cache[cacheKey] = stored
@@ -94,16 +103,20 @@ class Ratings(private val context: Context, private val http: OkHttpClient, priv
             params.forEach { (k, v) -> addQueryParameter(k, v) }
         }.build()
         val text = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
-            if (r.code == 401) {
-                keyRejected = true
-                return null
-            }
             r.body?.string().orEmpty()
         }
-        val obj = json.parseToJsonElement(text) as? JsonObject ?: return null
+        val obj = json.parseToJsonElement(text) as? JsonObject ?: throw java.io.IOException("Bad OMDb response")
         if (obj.str("Response") != "True") {
-            if (obj.str("Error")?.contains("API key", ignoreCase = true) == true) keyRejected = true
-            return null
+            val error = obj.str("Error").orEmpty()
+            when {
+                // Daily limit used up: not a "not found", so don't cache anything.
+                error.contains("limit", ignoreCase = true) -> throw LimitReached()
+                error.contains("API key", ignoreCase = true) -> {
+                    keyRejected = true
+                    throw java.io.IOException(error)
+                }
+                else -> return null // genuinely not found → cached as a miss
+            }
         }
         val rating = obj.str("imdbRating")?.takeIf { it != "N/A" } ?: return null
         val rt = (obj["Ratings"] as? kotlinx.serialization.json.JsonArray)

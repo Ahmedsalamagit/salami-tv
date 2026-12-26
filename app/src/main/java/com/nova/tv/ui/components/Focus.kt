@@ -75,7 +75,7 @@ fun FocusCard(
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) focusedScale else 1f, tween(160), label = "cardScale")
+    val scale = if (focused) focusedScale else 1f // instant, no animation
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier

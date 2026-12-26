@@ -63,7 +63,7 @@ class NovaApp : Application(), ImageLoaderFactory {
                 .build()
         }
         .respectCacheHeaders(false)
-        .crossfade(220)
+        .crossfade(false) // posters appear instantly while scrolling
         .build()
 
     companion object {

@@ -78,6 +78,7 @@ class MainNav(
     val openMovie: (Int) -> Unit,
     val openSeries: (Int) -> Unit,
     val openFullList: () -> Unit,
+    val addAccount: () -> Unit,
     val logout: () -> Unit,
 )
 

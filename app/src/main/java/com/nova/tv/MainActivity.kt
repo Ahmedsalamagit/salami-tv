@@ -79,6 +79,7 @@ private fun NovaRoot() {
             openMovie = { nav.navigate("movie/$it") },
             openSeries = { nav.navigate("series/$it") },
             openFullList = { nav.navigate("full") },
+            addAccount = { nav.navigate("add_account") },
             logout = {
                 nav.navigate("login") { popUpTo("main") { inclusive = true } }
             },
@@ -102,6 +103,13 @@ private fun NovaRoot() {
         }
         composable("main") {
             MainScreen(catalog, mainNav)
+        }
+        composable("add_account") {
+            LoginScreen(onSignedIn = {
+                catalog.reset()
+                catalog.load()
+                nav.navigate("main") { popUpTo("main") { inclusive = true } }
+            })
         }
         composable("full") {
             FullListScreen(mainNav)

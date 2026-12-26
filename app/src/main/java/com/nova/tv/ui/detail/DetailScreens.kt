@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.nova.tv.ui.browse.jumpTo
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -270,20 +272,16 @@ private fun SeriesDetail(info: SeriesInfo) {
             Spacer(Modifier.height(10.dp))
             val episodes = info.episodes[season].orEmpty()
             val px = with(LocalDensity.current) { 56.dp.toPx() }
-            val pivot = remember(px) {
-                object : BringIntoViewSpec {
-                    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - px
-                }
-            }
-            androidx.compose.runtime.CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalBringIntoViewSpec provides com.nova.tv.ui.browse.NoAutoScroll) {
                 androidx.compose.runtime.key(season) {
+                    val episodeState = rememberLazyListState()
                     LazyRow(
-                        state = rememberLazyListState(),
+                        state = episodeState,
                         modifier = Modifier.fillMaxWidth().focusRestorer(),
                         contentPadding = PaddingValues(horizontal = 56.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(episodes, key = { it.id }) { e ->
+                        itemsIndexed(episodes, key = { _, it -> it.id }) { idx, e ->
                             val p = progressById[e.id]
                             Column(Modifier.width(240.dp)) {
                                 LandscapeCard(
@@ -295,7 +293,7 @@ private fun SeriesDetail(info: SeriesInfo) {
                                         progress = p?.fraction,
                                     ),
                                     onClick = { Playback.playEpisode(context, info, e, p?.positionMs ?: 0) },
-                                    onFocused = {},
+                                    onFocused = { scope.jumpTo(episodeState, idx) },
                                     width = 240.dp,
                                     isLogo = false,
                                 )

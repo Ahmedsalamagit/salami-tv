@@ -14,7 +14,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.LiveTv
@@ -35,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nova.tv.NovaApp
+import com.nova.tv.data.Account
 import com.nova.tv.data.AccountInfo
 import com.nova.tv.data.Prefs
 import com.nova.tv.ui.CatalogViewModel
@@ -60,13 +63,26 @@ fun SettingsScreen(catalog: CatalogViewModel, nav: MainNav) {
     var omdb by remember { mutableStateOf("") }
     LaunchedEffect(savedOmdb) { omdb = savedOmdb }
     var refreshKey by remember { mutableIntStateOf(0) }
-    val account = app.repo.account
+    val account by app.prefs.account.collectAsStateWithLifecycle(initialValue = app.repo.account)
+    val accounts by app.prefs.accounts.collectAsStateWithLifecycle(initialValue = emptyList())
 
-    val info by produceState<Result<AccountInfo>?>(null, refreshKey) {
+    val info by produceState<Result<AccountInfo>?>(null, refreshKey, account) {
+        value = null
         value = runCatching { app.repo.accountInfo() }
     }
 
     fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+
+    fun switchTo(a: Account) {
+        scope.launch {
+            app.prefs.setAccount(a)
+            app.repo.setAccount(a)
+            catalog.reset()
+            catalog.load()
+            refreshKey++
+            toast("Switched to ${Prefs.accountLabel(a)}")
+        }
+    }
 
     Column(
         Modifier
@@ -135,16 +151,53 @@ fun SettingsScreen(catalog: CatalogViewModel, nav: MainNav) {
                 icon = Icons.Rounded.DeleteSweep,
                 onClick = { scope.launch { app.prefs.clearHistory(); toast("History cleared") } },
             )
+        }
+
+        Spacer(Modifier.height(26.dp))
+        Text("Accounts", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Each account keeps its own favorites, history and Continue Watching. Pick one to switch.",
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.width(560.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val activeId = account?.let { Prefs.accountId(it) }
+            accounts.forEach { a ->
+                val isActive = Prefs.accountId(a) == activeId
+                TvListItem(
+                    text = Prefs.accountLabel(a),
+                    selected = isActive,
+                    trailing = if (isActive) "Active" else "Switch",
+                    icon = Icons.Rounded.Person,
+                    onClick = { if (!isActive) switchTo(a) },
+                )
+            }
             TvListItem(
-                text = "Sign out",
+                text = "Add another account",
+                icon = Icons.Rounded.Add,
+                onClick = { nav.addAccount() },
+            )
+            TvListItem(
+                text = if (accounts.size > 1) "Remove this account" else "Sign out",
                 icon = Icons.Rounded.PowerSettingsNew,
                 onClick = {
+                    val current = account ?: return@TvListItem
                     scope.launch {
-                        app.prefs.setAccount(null)
-                        app.repo.clearDiskCache()
-                        app.repo.setAccount(null)
-                        catalog.reset()
-                        nav.logout()
+                        val next = app.prefs.removeAccount(current)
+                        if (next != null) {
+                            app.repo.setAccount(next)
+                            catalog.reset()
+                            catalog.load()
+                            refreshKey++
+                            toast("Switched to ${Prefs.accountLabel(next)}")
+                        } else {
+                            app.repo.clearDiskCache()
+                            app.repo.setAccount(null)
+                            catalog.reset()
+                            nav.logout()
+                        }
                     }
                 },
             )

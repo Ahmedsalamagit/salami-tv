@@ -23,6 +23,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,18 +89,21 @@ fun rememberFocusMemory(autoFocus: Boolean = true): FocusMemory {
     return remember { FocusMemory(saved, pending = autoFocus) }
 }
 
-/** Keeps the focused item pinned near the start of the list, like Netflix rows. */
+/**
+ * Turns off the built-in animated "scroll the focused card into view". Rows jump
+ * instantly instead (see scrollToItem calls below), so holding the D-pad never queues
+ * up scroll animations and flipping through stays fast.
+ */
 @OptIn(ExperimentalFoundationApi::class)
-private class PivotSpec(private val leadingPx: Float) : BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        offset - leadingPx
+object NoAutoScroll : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun rememberPivot(leading: Dp): BringIntoViewSpec {
-    val px = with(LocalDensity.current) { leading.toPx() }
-    return remember(px) { PivotSpec(px) }
+/** Instantly puts item [index] at the start of the list (after its padding). */
+fun CoroutineScope.jumpTo(state: LazyListState, index: Int) {
+    if (state.firstVisibleItemIndex != index || state.firstVisibleItemScrollOffset != 0) {
+        launch { state.scrollToItem(index) }
+    }
 }
 
 data class SpotDetail(
@@ -146,16 +153,19 @@ fun TileRows(
     onViewAll: (TileRow) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // 46dp keeps the row title visible above the focused card.
-    CompositionLocalProvider(LocalBringIntoViewSpec provides rememberPivot(46.dp)) {
+    val columnState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
         LazyColumn(
-            state = rememberLazyListState(),
+            state = columnState,
             modifier = modifier,
             contentPadding = PaddingValues(top = 10.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             itemsIndexed(rows, key = { _, r -> r.key }, contentType = { _, r -> if (r.landscape) 1 else 0 }) { index, row ->
-                TileRowView(row, index == 0, memory, onFocused, onClick, onLongClick, onViewAll)
+                TileRowView(row, index == 0, memory, onFocused, onClick, onLongClick, onViewAll) {
+                    scope.jumpTo(columnState, index)
+                }
             }
         }
     }
@@ -171,15 +181,19 @@ private fun TileRowView(
     onClick: (Tile) -> Unit,
     onLongClick: (Tile) -> Unit,
     onViewAll: (TileRow) -> Unit,
+    onRowFocused: () -> Unit,
 ) {
+    val rowState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     Column {
         Text(
             row.title,
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(start = Nova.ContentStart, bottom = 6.dp),
         )
-        CompositionLocalProvider(LocalBringIntoViewSpec provides rememberPivot(Nova.ContentStart)) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
             LazyRow(
+                state = rowState,
                 modifier = Modifier.fillMaxWidth().focusRestorer(),
                 contentPadding = PaddingValues(horizontal = Nova.ContentStart, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -199,6 +213,8 @@ private fun TileRowView(
                     val focus = {
                         memory.set(memKey)
                         onFocused(tile)
+                        scope.jumpTo(rowState, i)
+                        onRowFocused()
                     }
                     if (row.landscape) {
                         LandscapeCard(tile, onClick = { onClick(tile) }, onFocused = focus, onLongClick = { onLongClick(tile) }, focusRequester = fr)
@@ -219,7 +235,11 @@ private fun TileRowView(
                     ViewAllCard(
                         landscape = row.landscape,
                         onClick = { onViewAll(row) },
-                        onFocused = { memory.set(memKey) },
+                        onFocused = {
+                            memory.set(memKey)
+                            scope.jumpTo(rowState, row.tiles.size)
+                            onRowFocused()
+                        },
                         focusRequester = fr,
                     )
                 }
@@ -233,15 +253,18 @@ private fun TileRowView(
 fun Spotlight(tile: Tile?) {
     val detail by produceState<SpotDetail?>(null, tile?.key) {
         if (tile == null) return@produceState
-        value = basicDetail(tile)
-        delay(350) // wait until the user stops scrolling before hitting the server
-        richDetail(tile)?.let { value = it }
+        // Text updates right away; the background image only changes once you pause,
+        // so flipping through cards doesn't load and decode a big image on every press.
+        val previous = value
+        value = basicDetail(tile).copy(image = previous?.image, isBackdrop = previous?.isBackdrop ?: false)
+        delay(350)
+        value = richDetail(tile) ?: basicDetail(tile)
     }
 
     Box(Modifier.fillMaxSize()) {
         Crossfade(
             targetState = detail?.image to (detail?.isBackdrop == true),
-            animationSpec = tween(450),
+            animationSpec = tween(250),
             label = "spotBg",
             modifier = Modifier
                 .fillMaxWidth(0.78f)
